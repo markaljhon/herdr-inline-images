@@ -1,6 +1,6 @@
 {
   "name": "herdr-inline-images",
-  "owner": { "name": "aljhon-ornupia" },
+  "owner": { "name": "markaljhon" },
   "plugins": [
     {
       "name": "inline-images",

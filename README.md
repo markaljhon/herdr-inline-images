@@ -2,7 +2,7 @@
 
 ## Install
 
-1. Claude Code: `claude plugin marketplace add aljhon-ornupia/herdr-inline-images`, then
+1. Claude Code: `claude plugin marketplace add markaljhon/herdr-inline-images`, then
    `claude plugin install inline-images@herdr-inline-images`.
 2. Herdr: copy (or link) `herdr-mod` to `~/.config/herdr-app/mods/herdr-inline-images`, then restart Herdr.
 3. Start a new Claude Code session in Herdr and ask it to show a picture.
