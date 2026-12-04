@@ -1,0 +1,11 @@
+{
+  "name": "herdr-inline-images",
+  "owner": { "name": "al" },
+  "plugins": [
+    {
+      "name": "inline-images",
+      "source": "./claude-mod",
+      "description": "Draws PNGs an answer links to inside the answer, with a footer button that opens them in a native Herdr viewer"
+    }
+  ]
+}

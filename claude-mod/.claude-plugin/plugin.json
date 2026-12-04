@@ -1,0 +1,1 @@
+{ "name": "inline-images", "version": "0.1.0", "description": "Draws images an answer links to (![](file.png)) inside the answer, with a button to open them in a Herdr pane" }
