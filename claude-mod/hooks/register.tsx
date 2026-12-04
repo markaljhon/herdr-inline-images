@@ -146,7 +146,7 @@ export const register: Register = on => {
     }
     const pictures = await Promise.all(found.map(async f => ({ ...f, ...(await load(f.path)) })))
 
-    // Native viewer (../herdr-mod): leave the path in its request file, then open it as a dialog.
+    // Native viewer (../mods/herdr-inline-images): leave the path in its request file, then open it as a dialog.
     const open = async (path: string) => {
       try {
         const py = await findPython(argv => $.process.run(argv))

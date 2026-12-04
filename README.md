@@ -9,7 +9,7 @@ card with an open button that shows the picture full size in a native Herdr view
 
 1. Claude Code: `claude plugin marketplace add markaljhon/herdr-inline-images`, then
    `claude plugin install inline-images@herdr-inline-images`.
-2. Herdr: copy (or link) `herdr-mod` to `~/.config/herdr-app/mods/herdr-inline-images`, then restart Herdr.
+2. Herdr: copy (or link) `mods/herdr-inline-images` to `~/.config/herdr-app/mods/herdr-inline-images`, then restart Herdr.
 3. Start a new Claude Code session in Herdr and ask it to show a picture.
 
 ## Layout
@@ -17,7 +17,7 @@ card with an open button that shows the picture full size in a native Herdr view
 | Folder | What | Loaded from |
 | --- | --- | --- |
 | `claude-mod/` | Claude Code mod: the inline card and the button | junction at `~/.claude/dev-mods/<session>/inline-images` (hot-reloads) |
-| `herdr-mod/` | Herdr mod: native image viewer (GPUI `image()`) | junction at `~/.config/herdr-app/mods/herdr-inline-images` |
+| `mods/herdr-inline-images/` | Herdr mod: native image viewer (GPUI `image()`) | junction at `~/.config/herdr-app/mods/herdr-inline-images` |
 
 ## How Open image works
 
@@ -28,7 +28,7 @@ card with an open button that shows the picture full size in a native Herdr view
 
 ## Credits
 
-- `herdr-mod/image-03.svg`: Hugeicons "image-03" (stroke rounded), from `@hugeicons/core-free-icons`, MIT license.
+- `mods/herdr-inline-images/image-03.svg`: Hugeicons "image-03" (stroke rounded), from `@hugeicons/core-free-icons`, MIT license.
 - `docs/hero.png`: the Herdr logo is Herdr's app icon, adapted from
   [herdrdev/herdr](https://github.com/herdrdev/herdr/blob/HEAD/assets/logo.svg) (Apache-2.0).
 

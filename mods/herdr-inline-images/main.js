@@ -1,4 +1,4 @@
-// herdr-inline-images: a native image viewer. The Claude Code mod (../claude-mod) writes
+// herdr-inline-images: a native image viewer. The Claude Code mod (../../claude-mod) writes
 // .cache/request.json ({ "path": "C:/.../x.png" }) and runs `herdr-app do mod.open --name herdr-inline-images`.
 // This copies the picture into .cache (image() only reads files under Herdr's folder) and shows it,
 // fitted and centered. Esc or the ✕ closes.

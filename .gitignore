@@ -1,4 +1,4 @@
 .claude-plugin/types/
 __pycache__/
 .cache/
-herdr-mod/gpui-kit.d.ts
+mods/herdr-inline-images/gpui-kit.d.ts
