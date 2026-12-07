@@ -5,6 +5,10 @@
 Shows PNG, JPG and GIF pictures that Claude links to (`![alt](C:/path/x.png)`) inside its answers, as a
 card with an open button that shows the picture full size in a native Herdr viewer.
 
+Outside Herdr it works too: terminals that draw pixels (kitty, Ghostty, iTerm2 3.5+) show the picture,
+others (such as Windows Terminal) show a half-block thumbnail (`claude-mod/blocks.py`), and the button opens
+the system's image viewer. Set `INLINE_IMAGES=blocks` or `INLINE_IMAGES=pixels` to choose.
+
 ## Install
 
 1. Claude Code: `claude plugin marketplace add markaljhon/herdr-inline-images`, then

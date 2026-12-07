@@ -4,9 +4,9 @@ import type { Register } from 'claude-code'
 // ![alt](out/x.gif), or the bracketed form for paths with spaces: ![alt](<C:/My Pics/x.png>).
 const IMG = /!\[([^\]]*)\]\((?:<([^>\n]+\.(?:png|jpe?g|gif))>|([^)\s]+\.(?:png|jpe?g|gif)))\)/gi
 
-// What Claude is told in a Herdr session, so pictures it shows come out as cards.
+// What Claude is told in every session, so pictures it shows come out as cards.
 const HOW_TO_SHOW = [
-  'This session runs in Herdr, whose terminal draws pictures inline.',
+  'This session draws pictures inline in the terminal.',
   'To show the user a local image (PNG, JPG or GIF), write it as a markdown image with its absolute path,',
   'for example ![screenshot](C:/Users/me/shot.png), on a line of its own and outside code blocks:',
   'it is drawn under your answer with a button that opens it larger. Do this whenever showing the picture helps,',
@@ -26,7 +26,8 @@ const FALLBACK = { accent: '#a7b4c6', popover: '#24272d' }
 let themeCache: { at: number; value: Promise<HerdrTheme> } | undefined
 
 // Pictures already read, by path: a redraw (scroll, resize) reuses them while the file is unchanged.
-type Picture = { png: string; cols: number; rows: number } | { error: string }
+type Blocks = [string, string][][]
+type Picture = { png: string; cols: number; rows: number; blocks?: Blocks } | { error: string }
 const pictureCache = new Map<string, { mtimeMs: number; size: number; picture: Picture }>()
 
 // Width and height in pixels from a base64 PNG's IHDR (bytes 16-23, base64 chars 0-31).
@@ -77,13 +78,12 @@ const findPython = (run: (argv: string[]) => Promise<{ exitCode: number }>) =>
   (python ??= run(['python3', '-c', '']).then(r => (r.exitCode === 0 ? 'python3' : 'python')).catch(() => 'python'))
 
 export const register: Register = on => {
-  // Herdr sets HC_TERMINAL_ID in the terminals it runs; elsewhere the mod stays out of the way.
+  // Herdr sets HC_TERMINAL_ID in the terminals it runs; outside Herdr, Open uses the system viewer.
   let inHerdr: Promise<boolean> | undefined
   const isHerdr = (read: () => Promise<string | undefined>) => (inHerdr ??= read().then(v => !!v).catch(() => false))
 
   on('prompt.compose', async ($, e, next) => {
     const result = await next(e)
-    if (!(await isHerdr(() => $.env.get('HC_TERMINAL_ID')))) return result
     return { sections: [...result.sections, { id: 'inline-images', text: HOW_TO_SHOW, scope: 'session' as const }] }
   })
 
@@ -102,7 +102,15 @@ export const register: Register = on => {
     const links = [...withoutCode(e.props.text).matchAll(IMG)]
       .map(m => ({ alt: m[1] || 'image', target: m[2] ?? m[3] ?? '' }))
       .filter(l => l.target && !isUrl(l.target))
-    if (links.length === 0 || e.surface !== 'terminal' || !(await isHerdr(() => $.env.get('HC_TERMINAL_ID')))) return next(e)
+    if (links.length === 0 || e.surface !== 'terminal') return next(e)
+    const herdr = await isHerdr(() => $.env.get('HC_TERMINAL_ID'))
+    // Image draws pixels only in Herdr, kitty, Ghostty and iTerm2 3.5+; elsewhere the picture is drawn
+    // as half blocks (blocks.py). INLINE_IMAGES=blocks or =pixels overrides the guess.
+    const mode = await $.env.get('INLINE_IMAGES').catch(() => undefined)
+    const program = (await $.env.get('TERM_PROGRAM').catch(() => undefined)) ?? ''
+    const pixels = mode === 'pixels' || (mode !== 'blocks' && (herdr
+      || !!(await $.env.get('KITTY_WINDOW_ID').catch(() => undefined))
+      || /ghostty|iTerm/i.test(program)))
 
     // Relative links are relative to the session's folder: made absolute here, so the card and the
     // Herdr viewer (another process, another working folder) read the same file.
@@ -113,7 +121,7 @@ export const register: Register = on => {
     })
 
     const { Box, Text, Button, Image } = $.ui.resolve(e)
-    const theme = await herdrTheme(argv => $.process.run(argv), $.plugin.root)
+    const theme: HerdrTheme = herdr ? await herdrTheme(argv => $.process.run(argv), $.plugin.root) : {}
     // The footer at rest: accent text on the popover color. Under the pointer the terminal swaps
     // the two, so it lights as popover-colored text on the accent (a Text `hover` would light with
     // the whole message).
@@ -123,7 +131,7 @@ export const register: Register = on => {
     const load = async (path: string): Promise<Picture> => {
       try {
         const st = await $.fs.stat(path, { resolve: true })
-        const hit = pictureCache.get(path)
+        const hit = pictureCache.get(pixels ? path : `blocks:${path}`)
         if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit.picture
         // Image takes PNG alone, at most 2 MiB inline, and Herdr's terminal draws no file sources: a JPG,
         // a GIF (its first frame) or a bigger PNG is drawn from a PNG copy (shrink.py, at most 960 px),
@@ -138,7 +146,14 @@ export const register: Register = on => {
         const { base64 } = await $.fs.read(readFrom, { as: 'bytes' })
         if (base64.length * 3 / 4 > MAX_BYTES) throw new Error('larger than 2 MiB even shrunk')
         const picture: Picture = { png: base64, ...fitCells(pngSize(base64)) }
-        pictureCache.set(path, { mtimeMs: st.mtimeMs, size: st.size, picture })
+        if (!pixels) {
+          const py = await findPython(argv => $.process.run(argv))
+          const out = await $.process.run([py, '-I', `${$.plugin.root}/blocks.py`, readFrom, String(picture.cols), String(picture.rows)])
+          if (out.exitCode !== 0) throw new Error(out.stderr.trim() || 'could not draw it as blocks')
+          picture.blocks = JSON.parse(out.stdout) as Blocks
+        }
+        if (pixels) pictureCache.set(path, { mtimeMs: st.mtimeMs, size: st.size, picture })
+        else pictureCache.set(`blocks:${path}`, { mtimeMs: st.mtimeMs, size: st.size, picture })
         return picture
       } catch (err) {
         return { error: String(err) }
@@ -148,6 +163,15 @@ export const register: Register = on => {
 
     // Native viewer (../mods/herdr-inline-images): leave the path in its request file, then open it as a dialog.
     const open = async (path: string) => {
+      if (!herdr) {
+        // Outside Herdr: hand the file to the system's own viewer.
+        const win = /^[A-Za-z]:\//.test(path)
+        const argv = win ? ['cmd', '/c', 'start', '', path.replace(/\//g, '\\')]
+          : (await $.process.run(['uname'])).stdout.trim() === 'Darwin' ? ['open', path] : ['xdg-open', path]
+        const r = await $.process.run(argv).catch(err => ({ exitCode: 1, stderr: String(err) }))
+        if (r.exitCode !== 0) $.ui.toast(`inline-images: could not open ${path}`)
+        return
+      }
       try {
         const py = await findPython(argv => $.process.run(argv))
         const req = await $.process.run([py, '-I', `${$.plugin.root}/request.py`, path])
@@ -174,7 +198,17 @@ export const register: Register = on => {
           'png' in p ? (
             // No frame: the picture, then a footer row as wide as it that is one button (file name, open icon).
             <Box key={`img-${i}`} flexDirection="column" marginLeft={2} width={p.cols}>
-              <Image key={`pic-${i}`} source={{ png: p.png }} columns={p.cols} rows={p.rows} alt={p.alt} />
+              {p.blocks ? (
+                p.blocks.map((line, y) => (
+                  <Text key={`row-${i}-${y}`}>
+                    {line.map(([top, bottom], x) => (
+                      <Text key={`c${x}`} color={top} backgroundColor={bottom}>{'▀'}</Text>
+                    ))}
+                  </Text>
+                ))
+              ) : (
+                <Image key={`pic-${i}`} source={{ png: p.png }} columns={p.cols} rows={p.rows} alt={p.alt} />
+              )}
               <Button key={`open-${i}`} plain onPress={() => void open(p.path)}>
                 <Text color={ACCENT} backgroundColor={FOOT_BG}>
                   {footer(p.path.split(/[\\/]/).pop() ?? 'image', p.cols)}
